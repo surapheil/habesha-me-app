@@ -379,7 +379,7 @@ const STRATEGY_PILLARS = {
   "Feta": ["Defend Our Strongholds", "Accelerate Penetration", "Break the Discount Trap", "Other"],
   "Kidame": ["Penetration", "RRP Compliance", "Tactical Value chain", "Other"],
 };
-const EIGHT_STEP_TYPES = ["Sponsorship", "Trade/POS", "Media/ATL", "Partnership"];
+const EIGHT_STEP_TYPES = ["Sponsorship", "Trade/POS", "Media/ATL", "Partnership", "Digital/Social"];
 const stepCountFor = (type) => type === "Other" ? 6 : EIGHT_STEP_TYPES.includes(type) ? 8 : 7;
 
 function CreateActivation({ onClose, onHome, initialActivity = null, approverMode = false, onDecision, currentUser = null, api = fieldApi, people = [], referentials = null }) {
@@ -610,6 +610,36 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
   const [otherBaselineValue, setOtherBaselineValue] = useState("");
   const [otherApprover, setOtherApprover] = useState("");
   const isOtherStep5Valid = otherDescription.trim() !== "" && otherOutcome.trim() !== "" && otherSource.trim() !== "" && otherBaselineUnit.trim() !== "" && isFiniteNumber(otherBaselineValue) && otherApprover !== "";
+  // Digital/Social: DS01–DS12, per DIGITAL.xlsx and supplied screenshots.
+  const isDigital = activityType === "Digital/Social";
+  const [digitalAssetRef, setDigitalAssetRef] = useState("");
+  const [digitalPlatforms, setDigitalPlatforms] = useState([]);
+  const [digitalPaidOrganic, setDigitalPaidOrganic] = useState("");
+  const [digitalAudience, setDigitalAudience] = useState("");
+  const [digitalAction, setDigitalAction] = useState("");
+  const [digitalAssets, setDigitalAssets] = useState("");
+  const [digitalFormats, setDigitalFormats] = useState([]);
+  const [digitalPaidBudget, setDigitalPaidBudget] = useState("");
+  const [digitalTargetViews, setDigitalTargetViews] = useState("");
+  const [digitalTargetReach, setDigitalTargetReach] = useState("");
+  const [digitalTargetInteractions, setDigitalTargetInteractions] = useState("");
+  const [digitalEngagementFloor, setDigitalEngagementFloor] = useState("");
+  const [digitalReportLevel, setDigitalReportLevel] = useState("");
+  const [digitalAssetDecision, setDigitalAssetDecision] = useState("");
+  const digitalPlatformOptions = ["Facebook", "Instagram", "TikTok", "YouTube", "X", "Website", "Other"];
+  const digitalPaidOrganicOptions = ["Paid", "Organic", "Paid + Organic"];
+  const digitalActionOptions = ["View", "Recall", "Engage", "Share", "Click", "Search", "Visit outlet", "Purchase", "Other"];
+  const digitalFormatOptions = ["Static", "Carousel", "Short video", "Long video", "Story", "Live", "Influencer content", "Other"];
+  const digitalReportLevelOptions = ["Campaign + asset", "Campaign only", "Page total only"];
+  const digitalDecisionOptions = ["Keep", "Rotate", "Stop", "Re-edit", "Re-target", "Increase support"];
+  // DS08: asked unless the activity is organic only; must not exceed the planned budget (U14).
+  const digitalNeedsPaidBudget = digitalPaidOrganic !== "Organic";
+  const digitalPaidOverBudget = digitalNeedsPaidBudget && digitalPaidBudget !== "" && plannedBudget !== "" && Number(digitalPaidBudget) > Number(plannedBudget);
+  const isDigitalStep5Valid = digitalAssetRef.trim() !== "" && digitalPlatforms.length > 0 && digitalPaidOrganic !== "" && digitalAudience.trim() !== "" && digitalAction !== "";
+  const isDigitalStep6Valid = isWholeNumber(digitalAssets) && digitalFormats.length > 0 &&
+    (!digitalNeedsPaidBudget || (isNonNegativeNumber(digitalPaidBudget) && !digitalPaidOverBudget)) &&
+    [digitalTargetViews, digitalTargetReach, digitalTargetInteractions].every(isWholeNumber);
+  const isDigitalStep7Valid = isNonNegativeNumber(digitalEngagementFloor) && Number(digitalEngagementFloor) <= 100 && digitalReportLevel !== "" && digitalAssetDecision !== "";
   // Step numbering per type: steps 1–4 shared, type steps, then Measuring success, Review and Post-submit.
   const totalSteps = stepCountFor(activityType);
   const reviewStage = totalSteps + 1;
@@ -619,12 +649,14 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
     mediaTypes, mediaFlightStart, mediaFlightEnd, mediaAudience, mediaReachUnit, mediaReach, mediaFrequency, mediaInventory, mediaProductionBudget, mediaPlacementBudget, mediaCreative, mediaVerification, mediaRecall,
     partnerName, partnerFit, partnerContribution, partnerBrandContribution, partnerAudienceNumber, partnerAudienceDescription, partnerDeliverables, partnerIncrementalValue, partnerEvaluation, partnerRenewalEvidence,
     otherDescription, otherOutcome, otherSource, otherBaselineUnit, otherBaselineValue, otherApprover,
+    digitalAssetRef, digitalPlatforms, digitalPaidOrganic, digitalAudience, digitalAction, digitalAssets, digitalFormats, digitalPaidBudget, digitalTargetViews, digitalTargetReach, digitalTargetInteractions, digitalEngagementFloor, digitalReportLevel, digitalAssetDecision,
   };
   const newTypeSetters = {
     samplingFormat: setSamplingFormat, samplingSessions: setSamplingSessions, samplingPromoters: setSamplingPromoters, samplingServes: setSamplingServes, samplingAudience: setSamplingAudience, samplingVerifiedTrial: setSamplingVerifiedTrial, samplingPurchase: setSamplingPurchase, samplingCounting: setSamplingCounting, samplingCostPerTrial: setSamplingCostPerTrial,
     mediaTypes: setMediaTypes, mediaFlightStart: setMediaFlightStart, mediaFlightEnd: setMediaFlightEnd, mediaAudience: setMediaAudience, mediaReachUnit: setMediaReachUnit, mediaReach: setMediaReach, mediaFrequency: setMediaFrequency, mediaInventory: setMediaInventory, mediaProductionBudget: setMediaProductionBudget, mediaPlacementBudget: setMediaPlacementBudget, mediaCreative: setMediaCreative, mediaVerification: setMediaVerification, mediaRecall: setMediaRecall,
     partnerName: setPartnerName, partnerFit: setPartnerFit, partnerContribution: setPartnerContribution, partnerBrandContribution: setPartnerBrandContribution, partnerAudienceNumber: setPartnerAudienceNumber, partnerAudienceDescription: setPartnerAudienceDescription, partnerDeliverables: setPartnerDeliverables, partnerIncrementalValue: setPartnerIncrementalValue, partnerEvaluation: setPartnerEvaluation, partnerRenewalEvidence: setPartnerRenewalEvidence,
     otherDescription: setOtherDescription, otherOutcome: setOtherOutcome, otherSource: setOtherSource, otherBaselineUnit: setOtherBaselineUnit, otherBaselineValue: setOtherBaselineValue, otherApprover: setOtherApprover,
+    digitalAssetRef: setDigitalAssetRef, digitalPlatforms: setDigitalPlatforms, digitalPaidOrganic: setDigitalPaidOrganic, digitalAudience: setDigitalAudience, digitalAction: setDigitalAction, digitalAssets: setDigitalAssets, digitalFormats: setDigitalFormats, digitalPaidBudget: setDigitalPaidBudget, digitalTargetViews: setDigitalTargetViews, digitalTargetReach: setDigitalTargetReach, digitalTargetInteractions: setDigitalTargetInteractions, digitalEngagementFloor: setDigitalEngagementFloor, digitalReportLevel: setDigitalReportLevel, digitalAssetDecision: setDigitalAssetDecision,
   };
   const [draughtOutlets, setDraughtOutlets] = useState("");
   const [newOutlets, setNewOutlets] = useState("");
@@ -754,7 +786,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
   const isEvents = activityType === "Events/Activations";
   const eventsEvidenceOptions = ["Attendance count", "Photos/videos", "Sampling tally", "Sales/depletion", "Rights-delivery checklist", "Consumer survey", "Final report"];
   const draughtEvidenceOptions = ["Active-tap log", "Throughput log", "Trial tally", "Reorder record", "Outlet feedback", "Photos", "Final report"];
-  const hasEvidenceQuestion = !isOther;
+  const hasEvidenceQuestion = !isOther && !isDigital;
   const evidenceOptions = isSponsorship ? sponsorshipEvidenceOptions : isTradePos ? tradeProofOptions : isSampling ? samplingEvidenceOptions : isMedia ? mediaEvidenceOptions : isPartnership ? partnerEvidenceOptions : isEvents ? eventsEvidenceOptions : draughtEvidenceOptions;
   const evidenceLabel = isSponsorship ? "What evidence will the sponsor or rights holder submit?" : isTradePos ? "What proof is required from the field?" : isSampling ? "What evidence is required?" : isMedia ? "What evidence must the media or agency partner submit?" : isPartnership ? "What must the partner submit before final payment or renewal?" : isEvents ? "What evidence must the delivery partner submit?" : "What evidence will outlets or the draught team submit?";
   const businessDecisions = [
@@ -898,6 +930,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
       "Sampling": {5: isSamplingStep5Valid, 6: isSamplingStep6Valid},
       "Events/Activations": {5: isEventsStep5Valid, 6: isEventsStep6Valid},
       "Other": {5: isOtherStep5Valid},
+      "Digital/Social": {5: isDigitalStep5Valid, 6: isDigitalStep6Valid, 7: isDigitalStep7Valid},
     };
     const stepValidity = typeStepValidity[activityType] || {5: isOutletsValid, 6: isStep6Valid};
     if (stage >= 5 && stage < totalSteps && stepValidity[stage]) {
@@ -1124,6 +1157,20 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
       {title: "Value and evaluation", rows: [
         ["Would not happen without the partnership", partnerIncrementalValue], ["Evaluation", partnerEvaluation],
         ["Evidence to renew or expand", partnerRenewalEvidence]]},
+    ],
+    "Digital/Social": [
+      {title: "Campaign and audience", rows: [
+        ["Campaign or asset name", digitalAssetRef], ["Platforms", digitalPlatforms],
+        ["Paid, organic or both", digitalPaidOrganic], ["Target audience", digitalAudience],
+        ["Audience action after exposure", digitalAction]]},
+      {title: "Assets and numeric targets", rows: [
+        ["Assets planned", digitalAssets], ["Formats", digitalFormats],
+        ...(digitalNeedsPaidBudget ? [["Paid media budget", `${digitalPaidBudget} ETB`],
+          ["Production and other cost", plannedBudget !== "" && digitalPaidBudget !== "" ? `${(Number(plannedBudget) - Number(digitalPaidBudget)).toLocaleString("en-US")} ETB` : ""]] : []),
+        ["Target views", digitalTargetViews], ["Target reach", digitalTargetReach], ["Target interactions", digitalTargetInteractions]]},
+      {title: "Quality and reporting", rows: [
+        ["Engagement-rate floor", digitalEngagementFloor !== "" ? `${digitalEngagementFloor}%` : ""],
+        ["Reporting level", digitalReportLevel], ["Asset-level decision", digitalAssetDecision]]},
     ],
     "Other": [
       {title: "An activity outside the types", rows: [
@@ -1898,6 +1945,39 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
           </select>
         </div>
       </>, isOtherStep5Valid)
+      : stage === 5 && isDigital ? sponsorshipStep(5, "Campaign and audience", <>
+        {sponsorField("digitalAssetRef", "What is the campaign or asset name?", digitalAssetRef, setDigitalAssetRef, "Write here...")}
+        {sponsorMultiSelect("Which platform will carry the activity?", digitalPlatformOptions, digitalPlatforms, setDigitalPlatforms)}
+        {sponsorSelect("digitalPaidOrganic", "Is the activity paid, organic or both?", digitalPaidOrganic, value => {setDigitalPaidOrganic(value); if (value === "Organic") setDigitalPaidBudget("");}, digitalPaidOrganicOptions)}
+        {sponsorField("digitalAudience", "Who is the target audience?", digitalAudience, setDigitalAudience, "State the audience and brand fit", true)}
+        {sponsorSelect("digitalAction", "What should the audience do after exposure?", digitalAction, setDigitalAction, digitalActionOptions)}
+      </>, isDigitalStep5Valid)
+      : stage === 6 && isDigital ? sponsorshipStep(6, "Assets and numeric targets", <>
+        {wholeNumberField("digitalAssets", "How many assets are planned?", digitalAssets, setDigitalAssets)}
+        {sponsorMultiSelect("What formats will be used?", digitalFormatOptions, digitalFormats, setDigitalFormats)}
+        {digitalNeedsPaidBudget && <div className="form-field">
+          <label htmlFor="digitalPaidBudget">What is the paid media budget? <span className="required-mark">*</span></label>
+          <input id="digitalPaidBudget" type="number" min="0" step="0.01" inputMode="decimal" placeholder="ETB" className={digitalPaidOverBudget ? "is-invalid" : undefined} value={digitalPaidBudget} onChange={e => {setDigitalPaidBudget(e.target.value); setDraftSaved(false);}} required />
+          {digitalPaidOverBudget
+            ? <p className="field-error">The paid media budget can’t be more than the planned budget ({Number(plannedBudget).toLocaleString("en-US")} ETB).</p>
+            : digitalPaidBudget !== "" && plannedBudget !== "" && <p className="field-help">Production and other cost: {(Number(plannedBudget) - Number(digitalPaidBudget)).toLocaleString("en-US")} ETB</p>}
+        </div>}
+        <div className="type-field-group">
+          <p className="type-group-heading type-group-heading-large">What are the target views, reach and interactions?</p>
+          {wholeNumberField("digitalTargetViews", "Target views", digitalTargetViews, setDigitalTargetViews)}
+          {wholeNumberField("digitalTargetReach", "Target reach", digitalTargetReach, setDigitalTargetReach)}
+          {wholeNumberField("digitalTargetInteractions", "Target interactions", digitalTargetInteractions, setDigitalTargetInteractions)}
+        </div>
+      </>, isDigitalStep6Valid)
+      : stage === 7 && isDigital ? sponsorshipStep(7, "Quality and reporting", <>
+        <div className="form-field">
+          <label htmlFor="digitalEngagementFloor">What engagement-rate floor will trigger asset rotation? <span className="required-mark">*</span></label>
+          <input id="digitalEngagementFloor" type="number" min="0" max="100" step="any" inputMode="decimal" placeholder="%" value={digitalEngagementFloor} onChange={e => {setDigitalEngagementFloor(e.target.value); setDraftSaved(false);}} required />
+          {digitalEngagementFloor !== "" && Number(digitalEngagementFloor) > 100 && <p className="field-error">Enter a percentage between 0 and 100.</p>}
+        </div>
+        {sponsorSelect("digitalReportLevel", "Can results be reported at campaign and asset level?", digitalReportLevel, setDigitalReportLevel, digitalReportLevelOptions)}
+        {sponsorSelect("digitalAssetDecision", "Which asset-level decision must the report support?", digitalAssetDecision, setDigitalAssetDecision, digitalDecisionOptions)}
+      </>, isDigitalStep7Valid)
       : stage === 6 && activityType === "Events/Activations" ? (
         <>
           <main className="activation-content activity-details-content step6-content events-content">
