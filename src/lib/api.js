@@ -126,6 +126,11 @@ export function createApi(client) {
       if (error) await fail(error);
       return api.getActivity(id);
     },
+    // Approvers only (checked by the database); the activity is archived, then removed.
+    async deleteActivity(id, reason) {
+      const { error } = await client.rpc("delete_activity", { p_activity: id, p_reason: reason || null });
+      if (error) await fail(error);
+    },
     async cancel(id) {
       const { error } = await client.rpc("cancel_activity", { p_activity: id });
       if (error) await fail(error);

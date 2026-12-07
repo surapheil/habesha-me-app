@@ -379,6 +379,19 @@ const STRATEGY_PILLARS = {
   "Feta": ["Defend Our Strongholds", "Accelerate Penetration", "Break the Discount Trap", "Other"],
   "Kidame": ["Penetration", "RRP Compliance", "Tactical Value chain", "Other"],
 };
+// "What single KPI will determine whether the activity succeeded?" — options per activity type,
+// [name, recommended], from the supplied screenshots. Draught activation keeps its existing list.
+const KPI_OPTIONS = {
+  "Digital/Social": [["Actual reach", true], ["Engagement rate", true], ["Video completion rate", true], ["Click-through rate", true]],
+  "Events/Activations": [["Verified participants", true], ["Verified trials", false], ["Event quality score", false], ["Outlets activated", false]],
+  "Media/ATL": [["Delivered reach", true], ["Delivered frequency", true], ["Inventory delivery", true]],
+  "Partnership": [["Partner deliverables delivered", true], ["Incremental audience or access", true], ["Verified conversion outcome", true]],
+  "Sampling": [["Trial-to-purchase rate", true], ["Verified trials", false], ["Cost per verified trial", false]],
+  "Sponsorship": [["Rights delivery score", true], ["Qualified audience reached", true], ["Verified trials", true]],
+  "Trade/POS": [["Productive outlets", true], ["Visibility compliance", false], ["Availability", false], ["Depletion / rate of sale", false]],
+  "Draught activation": [["Active taps", true], ["Verified trials", true], ["Draught throughput", false], ["Outlet reorder", false]],
+};
+const OTHER_CITY = "Other";
 const EIGHT_STEP_TYPES = ["Sponsorship", "Trade/POS", "Media/ATL", "Partnership", "Digital/Social"];
 const stepCountFor = (type) => type === "Other" ? 6 : EIGHT_STEP_TYPES.includes(type) ? 8 : 7;
 
@@ -393,6 +406,8 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
   const [savedRecord, setSavedRecord] = useState(null);
   const [decisionComment, setDecisionComment] = useState("");
   const [decisionError, setDecisionError] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
   const [recordId, setRecordId] = useState(null);
   const [draftOffline, setDraftOffline] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -403,7 +418,12 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
   const [brand, setBrand] = useState("");
   const [division, setDivision] = useState([]);
   const [divisionOpen, setDivisionOpen] = useState(false);
-  const [city, setCity] = useState("");
+  // Several cities can be chosen; "Other" asks for a city that isn't in the list.
+  const [cities, setCities] = useState([]);
+  const [otherCity, setOtherCity] = useState("");
+  const [cityOpen, setCityOpen] = useState(false);
+  const [citySearch, setCitySearch] = useState("");
+  const city = [...cities.filter(item => item !== OTHER_CITY), ...(cities.includes(OTHER_CITY) && otherCity.trim() ? [otherCity.trim()] : [])].join(", ");
 
   const [strategyPillar, setStrategyPillar] = useState("");
   const [activityObjective, setActivityObjective] = useState("");
@@ -687,6 +707,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
   const [evidenceSearch, setEvidenceSearch] = useState("");
   const [measurementSearch, setMeasurementSearch] = useState("");
   const [measurementOpen, setMeasurementOpen] = useState(false);
+  const [kpiOpen, setKpiOpen] = useState(false);
   const [decisionOpen, setDecisionOpen] = useState(false);
   const [decisionSearch, setDecisionSearch] = useState("");
   const [activityCompleted, setActivityCompleted] = useState(false);
@@ -708,7 +729,15 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
     if (initialActivity.brand !== undefined) setBrand(initialActivity.brand);
     if (initialActivity.division !== undefined) setDivision(initialActivity.division);
     if (initialActivity.divisionOpen !== undefined) setDivisionOpen(initialActivity.divisionOpen);
-    if (initialActivity.city !== undefined) setCity(initialActivity.city);
+    if (initialActivity.cities !== undefined) {
+      setCities(initialActivity.cities);
+      setOtherCity(initialActivity.otherCity || "");
+    } else if (initialActivity.city) {
+      // Activities saved before multi-select: one city, as typed.
+      const known = initialActivity.city === NATIONAL || allCitiesOf(referentials?.cities || DIVISION_CITIES).includes(initialActivity.city);
+      setCities(known ? [initialActivity.city] : [OTHER_CITY]);
+      setOtherCity(known ? "" : initialActivity.city);
+    }
     if (initialActivity.strategyPillar !== undefined) setStrategyPillar(initialActivity.strategyPillar);
     if (initialActivity.activityObjective !== undefined) setActivityObjective(initialActivity.activityObjective);
     if (initialActivity.startDate !== undefined) setStartDate(initialActivity.startDate);
@@ -774,7 +803,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
     if (initialActivity.decisionOpen !== undefined) setDecisionOpen(initialActivity.decisionOpen);
     if (initialActivity.decisionSearch !== undefined) setDecisionSearch(initialActivity.decisionSearch);
   }, [initialActivity]);
-  const kpiOptions = isEightStep ? ["Rights delivery", "Brand recall", "Brand association", "Audience reach"] : ["Active taps", "Verified trials", "Draught throughput", "Outlet reorder"];
+  const kpiOptions = KPI_OPTIONS[activityType] || KPI_OPTIONS["Draught activation"];
   // The user explicitly provided these options for both questions.
   const outcomeOptions = [
     "Build salience", "Build awareness", "Drive trial", "Grow share of repertoire",
@@ -824,7 +853,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
     activityName.trim() !== "" &&
     brand !== "" &&
     division.length > 0 &&
-    city.trim() !== "";
+    cities.length > 0 && (!cities.includes(OTHER_CITY) || otherCity.trim() !== "");
 
   const isStrategyTimingValid =
     strategyPillar !== "" &&
@@ -852,7 +881,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
   const isStep6Valid = draughtJob !== "" && targetUnit !== "" && isVolume(targetVolume) &&
     baselineUnit !== "" && isVolume(baselineVolume) && repeatObservation !== "";
 
-  const isStep7Valid = primaryKpi !== "" && successUnit !== "" && isVolume(successValue) &&
+  const isStep7Valid = kpiOptions.some(([name]) => name === primaryKpi) && successUnit !== "" && isVolume(successValue) &&
     measurementMethod !== "" && (!hasEvidenceQuestion || submittedEvidence.length > 0);
 
   const addOtherCounterpart = () => {
@@ -962,7 +991,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
 
   // Every answer in the form, as stored in the activity's answers.
   const collectRecord = () => ({
-      activityType, activityName, brand, division, city, strategyPillar, activityObjective,
+      activityType, activityName, brand, division, city, cities, otherCity, strategyPillar, activityObjective,
       startDate, endDate, accountablePerson, counterpartRequired, counterparts,
       otherCounterparts, deliveryType, externalDeliveryName, plannedBudget, ioNumber,
       poNumber, eventFormat, eventRuns, eventAttendance, eventAudience, eventExperiences, eventSamplingSale, eventSalesTracked, eventQualityAssessment,
@@ -1035,6 +1064,19 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
     }
   };
 
+  // Approvers can delete an activity sent to them. A copy, with its history, is kept in an archive.
+  const deleteActivity = async () => {
+    setBusy(true);
+    setActionError("");
+    try {
+      await api.deleteActivity(savedRecord.id, deleteReason.trim());
+      onClose();
+    } catch (error) {
+      setActionError(error.message);
+      setBusy(false);
+    }
+  };
+
   // Feedback 9/11: an activity can be edited after submission or approval; editing reopens it and it must be
   // submitted again for approval. Every step stays in the history log.
   const status = savedRecord?.status;
@@ -1093,7 +1135,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
   const joinValue = (...parts) => parts.filter(part => part !== "" && part !== undefined && part !== null).join(" ");
   const baseSections = [
     {title: "The activity", rows: [
-      ["Activity name", activityName], ["Brand", brand], ["Division", division], ["City", city]]},
+      ["Activity name", activityName], ["Brand", brand], ["Division", division], ["City", city.includes(", ") ? city.split(", ") : city]]},
     {title: "Strategy and timing", rows: [
       ["Strategy pillar", strategyPillar], ["Main objective", activityObjective],
       ["Activity dates", `${startDate} – ${endDate}`]]},
@@ -1264,7 +1306,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
               {section.rows.map(([label, value]) => <div className="post-data-row" key={label}><span>{label}</span><div>{Array.isArray(value) ? (value.length ? value.map(v => <span className="post-chip" key={v}>{v}</span>) : "—") : (value || "—")}</div></div>)}
             </section>)}
             {renderHistory()}
-            {approverMode ? (savedRecord?.status === "submitted" && <section className="post-decision">
+            {approverMode ? <>{savedRecord?.status === "submitted" && <section className="post-decision">
               <label htmlFor="decisionComment">Comment</label>
               <textarea id="decisionComment" rows={3} placeholder="Required when rejecting" value={decisionComment} onChange={e => {setDecisionComment(e.target.value); setDecisionError("");}} />
               {decisionError && <p className="field-error" role="alert">{decisionError}</p>}
@@ -1272,7 +1314,18 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
                 <button type="button" className="post-reject" disabled={busy} onClick={() => decide("rejected")}>Reject</button>
                 <button type="button" className="post-approve" disabled={busy} onClick={() => decide("approved")}>Approve</button>
               </div>
-            </section>) : <>
+            </section>}
+            {savedRecord && (deleteOpen ? <section className="post-delete-confirm" role="alertdialog" aria-labelledby="deleteTitle">
+              <strong id="deleteTitle">Delete “{savedRecord.activityName || "this activity"}”?</strong>
+              <p>It will be removed from the app for everyone, including the brand manager. A copy is kept in the archive.</p>
+              <label htmlFor="deleteReason">Reason (optional)</label>
+              <textarea id="deleteReason" rows={2} value={deleteReason} onChange={e => setDeleteReason(e.target.value)} />
+              <div className="post-decision-actions">
+                <button type="button" className="post-approve" disabled={busy} onClick={() => { setDeleteOpen(false); setDeleteReason(""); }}>Keep it</button>
+                <button type="button" className="post-reject" disabled={busy} onClick={deleteActivity}>{busy ? "Deleting…" : "Delete activity"}</button>
+              </div>
+            </section> : <button type="button" className="post-delete-link" disabled={busy} onClick={() => setDeleteOpen(true)}>Delete this activity</button>)}
+            </> : <>
               {lockMessage && <p className="post-lock-note">{lockMessage}</p>}
               <div className="post-actions"><button type="button" disabled={activityCancelled || busy} onClick={cancelActivity}>Cancel ♧</button><button type="button" disabled={!(canEdit || canReopen) || busy} onClick={() => startEditing(reviewStage)}>Edit <Icon name="edit" size={13}/></button></div>
             </>}
@@ -1486,9 +1539,13 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
                                 : item === NATIONAL ? [NATIONAL]
                                 : [...division.filter((value) => value !== NATIONAL), item];
                               setDivision(next);
-                              if (next.includes(NATIONAL)) setCity(NATIONAL);
-                              else if (city === NATIONAL) setCity("");
-                              else if (city && divisionsAllMapped(divisionCities, next) && !citiesFor(divisionCities, next).includes(city)) setCity("");
+                              if (next.includes(NATIONAL)) { setCities([NATIONAL]); setOtherCity(""); }
+                              else if (cities.includes(NATIONAL)) setCities([]);
+                              else if (divisionsAllMapped(divisionCities, next)) {
+                                // Keep only cities that belong to the selected divisions (and "Other").
+                                const allowed = citiesFor(divisionCities, next);
+                                setCities(previous => previous.filter(item => item === OTHER_CITY || allowed.includes(item)));
+                              }
                               setDraftSaved(false);
                               setDivisionOpen(false);
                             }}
@@ -1509,36 +1566,63 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
                 </div>
               </div>
 
-              <div className="form-field">
-                <label htmlFor="activityCity">
+              <div className="form-field division-field">
+                <label id="city-label">
                   Which City?
                   <span className="required-mark"> *</span>
                 </label>
 
-                <input
-                  id="activityCity"
-                  name="city"
-                  type="text"
-                  list="ethiopian-cities"
-                  value={city}
-                  readOnly={division.includes(NATIONAL)}
-                  className={division.includes(NATIONAL) ? "city-national" : undefined}
-                  onChange={(event) => {
-                    setCity(event.target.value);
-                    setDraftSaved(false);
-                  }}
-                  placeholder="Select or enter a city"
-                  autoComplete="off"
-                  required
-                />
+                <div className="division-dropdown">
+                  <button
+                    type="button"
+                    id="activityCity"
+                    className={`division-dropdown-trigger ${division.includes(NATIONAL) ? "city-national" : ""}`}
+                    aria-expanded={cityOpen}
+                    aria-haspopup="listbox"
+                    aria-labelledby="city-label"
+                    disabled={division.includes(NATIONAL)}
+                    onClick={() => { setCityOpen((previous) => !previous); setDivisionOpen(false); }}
+                  >
+                    <span>{cities.length ? cities.join(", ") : "Select"}</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  {cityOpen && (
+                    <div className="division-dropdown-menu" role="group" aria-labelledby="city-label">
+                      <input className="city-search" aria-label="Search cities" placeholder="⌕  Search" value={citySearch} onChange={(event) => setCitySearch(event.target.value)} />
+                      {[...citiesFor(divisionCities, division), OTHER_CITY]
+                        .filter((item) => item === OTHER_CITY || item.toLowerCase().includes(citySearch.trim().toLowerCase()))
+                        .map((item) => (
+                        <label key={item} className="division-dropdown-option">
+                          <input
+                            type="checkbox"
+                            checked={cities.includes(item)}
+                            onChange={(event) => {
+                              setCities((previous) => event.target.checked ? [...previous, item] : previous.filter((value) => value !== item));
+                              if (item === OTHER_CITY && !event.target.checked) setOtherCity("");
+                              setDraftSaved(false);
+                            }}
+                          />
+                          <span>{item === OTHER_CITY ? "Other (not in the list)" : item}</span>
+                        </label>
+                      ))}
+
+                      <button type="button" className="division-dropdown-done" onClick={() => { setCityOpen(false); setCitySearch(""); }}>
+                        Done
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 {division.includes(NATIONAL) && <p className="field-help">National activity: it covers all cities.</p>}
-                <datalist id="ethiopian-cities">
-                  {citiesFor(divisionCities, division).map((item) => (
-                    <option key={item} value={item} />
-                  ))}
-                </datalist>
               </div>
+
+              {cities.includes(OTHER_CITY) && <div className="form-field">
+                <label htmlFor="otherCity">Which other city? <span className="required-mark">*</span></label>
+                <input id="otherCity" type="text" placeholder="Type the city name" value={otherCity} onChange={(event) => { setOtherCity(event.target.value); setDraftSaved(false); }} required />
+              </div>}
             </form>
           </main>
 
@@ -1711,12 +1795,16 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
               </div>
             ) : (
               <form className="activity-details-form step7-form" onSubmit={event => event.preventDefault()}>
-                <div className="form-field">
-                  <label htmlFor="primaryKpi">What single KPI will determine whether the activity succeeded? <span className="required-mark">*</span></label>
-                  <select id="primaryKpi" value={primaryKpi} onChange={e => {setPrimaryKpi(e.target.value); setDraftSaved(false);}} required>
-                    <option value="">Select KPI</option>
-                    {kpiOptions.map((item, i) => <option key={item} value={item}>{item}{i < 2 ? " (Recommended)" : ""}</option>)}
-                  </select>
+                <div className="form-field step7-dropdown-field">
+                  <label id="primaryKpiLabel">What single KPI will determine whether the activity succeeded? <span className="required-mark">*</span></label>
+                  <button type="button" id="primaryKpi" className="step7-dropdown-trigger" aria-labelledby="primaryKpiLabel" aria-haspopup="listbox" aria-expanded={kpiOpen} onClick={() => {setKpiOpen(v => !v); setMeasurementOpen(false); setEvidenceOpen(false); setDecisionOpen(false);}}>
+                    <span className={primaryKpi ? "" : "kpi-placeholder"}>{primaryKpi || "Select KPI"}</span><span>{kpiOpen ? "⌃" : "⌄"}</span>
+                  </button>
+                  {kpiOpen && <div className="step7-dropdown-menu" role="listbox" aria-labelledby="primaryKpiLabel">
+                    {kpiOptions.map(([name, recommended]) => <button type="button" role="option" aria-selected={primaryKpi === name} key={name} className={`kpi-option ${primaryKpi === name ? "selected" : ""}`} onClick={() => {setPrimaryKpi(name); setKpiOpen(false); setDraftSaved(false);}}>
+                      <span>{name}</span>{recommended && <span className="kpi-badge">Recommended</span>}
+                    </button>)}
+                  </div>}
                 </div>
                 <div className="form-field">
                   <label htmlFor="successValue">What result will define success? (Number + Unit) <span className="required-mark">*</span></label>
@@ -1736,7 +1824,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
                 </div>
                 <div className="form-field step7-dropdown-field">
                   <label>How will the primary KPI be measured? <span className="required-mark">*</span></label>
-                  <button type="button" className="step7-dropdown-trigger" aria-expanded={measurementOpen} onClick={() => {setMeasurementOpen(v => !v); setEvidenceOpen(false); setDecisionOpen(false);}}>
+                  <button type="button" className="step7-dropdown-trigger" aria-expanded={measurementOpen} onClick={() => {setKpiOpen(false); setMeasurementOpen(v => !v); setEvidenceOpen(false); setDecisionOpen(false);}}>
                     <span>{measurementMethod || "Select"}</span><span>{measurementOpen ? "⌃" : "⌄"}</span>
                   </button>
                   {measurementOpen && <div className="step7-dropdown-menu">
@@ -1746,7 +1834,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
                 </div>
                 {hasEvidenceQuestion && <div className="form-field step7-dropdown-field">
                   <label>{evidenceLabel} <span className="required-mark">*</span></label>
-                  <button type="button" className="step7-dropdown-trigger" aria-expanded={evidenceOpen} onClick={() => {setEvidenceOpen(v => !v); setMeasurementOpen(false); setDecisionOpen(false);}}>
+                  <button type="button" className="step7-dropdown-trigger" aria-expanded={evidenceOpen} onClick={() => {setKpiOpen(false); setEvidenceOpen(v => !v); setMeasurementOpen(false); setDecisionOpen(false);}}>
                     <span>{submittedEvidence.length ? `${submittedEvidence.length} selected` : "Select"}</span><span>{evidenceOpen ? "⌃" : "⌄"}</span>
                   </button>
                   {evidenceOpen && <div className="step7-dropdown-menu">
@@ -1759,7 +1847,7 @@ function CreateActivation({ onClose, onHome, initialActivity = null, approverMod
                 </div>}
                 <div className="form-field step7-dropdown-field">
                   <label>If this activity succeeds, what decision should the evidence help the business make?</label>
-                  <button type="button" className="step7-dropdown-trigger" aria-expanded={decisionOpen} onClick={() => {setDecisionOpen(v => !v); setEvidenceOpen(false); setMeasurementOpen(false);}}>
+                  <button type="button" className="step7-dropdown-trigger" aria-expanded={decisionOpen} onClick={() => {setKpiOpen(false); setDecisionOpen(v => !v); setEvidenceOpen(false); setMeasurementOpen(false);}}>
                     <span>{businessDecision || "Select"}</span><span>{decisionOpen ? "⌃" : "⌄"}</span>
                   </button>
                   {decisionOpen && <div className="step7-dropdown-menu">

@@ -1446,3 +1446,20 @@ button:focus-visible {
 
 /* Whole date field is clickable */
 input[type="date"]:not(:disabled):not([readonly]) { cursor:pointer; }
+
+/* KPI dropdown with "Recommended" badges */
+.kpi-placeholder { color:#a39b8b; }
+.kpi-option { display:flex !important; justify-content:space-between; align-items:center; gap:10px; }
+.kpi-option.selected { background:#f5ecd5 !important; }
+.kpi-badge { flex-shrink:0; padding:3px 7px; border-radius:4px; background:#e2dccd; color:#4a4434; font-family:monospace; font-size:10px; }
+
+/* City multi-select */
+.city-search { display:block; width:100%; height:36px; margin:0 0 4px; padding:0 10px; border:1px solid #ded8ca; border-radius:8px; font:inherit; font-size:12px; outline:none; }
+.division-dropdown-trigger.city-national { background:#f3f1ec; color:#555; cursor:not-allowed; }
+
+/* Approver: delete an activity */
+.post-delete-link { display:block; margin:4px auto 12px; padding:0; border:0; background:none; color:#c0392b; font-size:12px; text-decoration:underline; cursor:pointer; }
+.post-delete-confirm { display:flex; flex-direction:column; gap:8px; margin:0 0 14px; padding:14px; border:1px solid #ecbab5; border-radius:10px; background:#fdf1f0; font-size:12px; }
+.post-delete-confirm p { margin:0; color:#6b2a22; line-height:1.5; }
+.post-delete-confirm label { font-weight:700; }
+.post-delete-confirm textarea { width:100%; padding:8px 10px; border:1px solid #e3c4bf; border-radius:8px; background:#fff; font:inherit; font-size:12px; resize:vertical; }
